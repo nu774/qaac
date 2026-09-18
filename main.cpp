@@ -644,13 +644,7 @@ void set_tags(ISource *src, ISink *sink, const Options &opts,
     tagstore->setTag("encoding application",
         opts.encoder_name + ", " + encoder_config);
 
-    for (auto uwi = opts.tagopts.begin(); uwi != opts.tagopts.end(); ++uwi) {
-        const char *name = M4A::getTagNameFromFourCC(uwi->first);
-        if (name)
-            tagstore->setTag(name, uwi->second);
-    }
-
-    for (auto swi = opts.longtags.begin(); swi != opts.longtags.end(); ++swi)
+    for (auto swi = opts.tagopts.begin(); swi != opts.tagopts.end(); ++swi)
         tagstore->setTag(swi->first, swi->second);
 
     if (artWriter) {
@@ -1461,9 +1455,10 @@ void load_metadata_files(Options *opts)
         }
     }
     for (auto it = opts->ftagopts.begin(); it != opts->ftagopts.end(); ++it) {
+        const char *name = M4A::getTagNameFromFourCC(it->first);
+        if (!name) continue;
         try {
-            opts->tagopts[it->first] =
-                misc::loadTextFile(it->second, opts->textcp);
+            opts->tagopts[name] = misc::loadTextFile(it->second, opts->textcp);
         } catch (const std::exception &e) {
             LOG("WARNING: %s\n", errormsg(e).c_str());
         }

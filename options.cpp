@@ -720,16 +720,16 @@ bool Options::parse(int &argc, char **&argv)
             if (ch == Tag::kLyrics)
                 this->ftagopts[ch] = optarg;
             else if (ch != Tag::kCompilation)
-                this->tagopts[ch] = optarg;
+                this->tagopts[M4A::getTagNameFromFourCC(ch)] = optarg;
             else if (!optarg)
-                this->tagopts[ch] = "1";
+                this->tagopts[M4A::getTagNameFromFourCC(ch)] = "1";
             else {
                 int n;
                 if (std::sscanf(optarg, "%d", &n) != 1) {
                     complain("Invalid --compilation option arg.\n");
                     return false;
                 }
-                this->tagopts[ch] = optarg;
+                this->tagopts[M4A::getTagNameFromFourCC(ch)] = optarg;
             }
         }
         else if (ch == 'tag ' || ch == 'tagf') {
@@ -760,9 +760,10 @@ bool Options::parse(int &argc, char **&argv)
             }
             if (fcc == Tag::kArtwork)
                 this->artwork_files.push_back(value);
-            else if (ch == 'tag ')
-                this->tagopts[fcc] = value;
-            else
+            else if (ch == 'tag ') {
+                const char *name = M4A::getTagNameFromFourCC(fcc);
+                if (name) this->tagopts[name] = value;
+            } else
                 this->ftagopts[fcc] = value;
         }
         else if (ch == 'ltag') {
@@ -773,7 +774,7 @@ bool Options::parse(int &argc, char **&argv)
                 complain("Invalid arg for --long-tag.\n");
                 return false;
             }
-            this->longtags[key] = value;
+            this->tagopts[key] = value;
         }
         else if (ch == 'chap')
             this->chapter_file = optarg;

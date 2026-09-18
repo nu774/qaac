@@ -120,9 +120,8 @@ struct Options {
 
     uint32_t output_format;
     std::vector<DRCParams> drc_params;
-    std::map<uint32_t, std::string> tagopts;
     std::map<uint32_t, std::string> ftagopts;
-    std::map<std::string, std::string> longtags;
+    std::map<std::string, std::string> tagopts;
     std::vector<misc::chapter_t> chapters;
     std::vector<std::string> artwork_files;
     std::vector<std::vector<char> > artworks;
