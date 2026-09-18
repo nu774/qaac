@@ -1,6 +1,7 @@
 #include <array>
 #include <algorithm>
 #include <cstdlib>
+#include <regex>
 #include <riff/aiff/aifffile.h>
 #include <ape/apefile.h>
 #include <ape/apetag.h>
@@ -159,18 +160,29 @@ namespace TextBasedTag {
         { "year",                       "year"                     },
         { "yearrel",                    "year"                     },
     };
+
+    std::regex pattern_with_langcode("(.*)[-_:][A-Za-z]{3}");
+
+    const char *lookupKnownKey(const std::string &name)
+    {
+        std::string sname = strutil::slower(strutil::squeeze(name, " -_"));
+        auto end = known_keys + util::sizeof_array(known_keys);
+        return lookup_by_key(known_keys, end, sname.c_str());
+    }
+
     std::string normalizeTagName(const char *name)
     {
-        std::string sname =
-            strutil::slower(strutil::squeeze(std::string(name), " -_"));
-        auto end = known_keys + util::sizeof_array(known_keys);
-        auto found = lookup_by_key(known_keys, end, sname.c_str());
+        auto found = lookupKnownKey(name);
         if (found)
             return found;
         std::string upname = strutil::supper(name);
         auto id3end = ID3::known_keys + util::sizeof_array(ID3::known_keys);
         found = lookup_by_key(ID3::known_keys, id3end, upname.c_str());
         if (found)
+            return found;
+        std::cmatch match;
+        if (std::regex_search(name, match, pattern_with_langcode) &&
+            (found = lookupKnownKey(match.str(1))))
             return found;
         return upname;
     }
