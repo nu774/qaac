@@ -1,4 +1,5 @@
 #include "CAFSource.h"
+#include "metadata.h"
 #ifdef __APPLE__
 #include <CoreServices/CoreServices.h>
 #include <AudioToolbox/AudioToolbox.h>
@@ -24,8 +25,11 @@ CAFSource::CAFSource(std::shared_ptr<IInputStream> stream)
     , m_packetsPerChunk(1)
 {
     m_file = std::make_shared<CAFFile>(stream);
-    for (auto &&e: m_file->get_tags()) {
-        m_tags[e.first] = e.second;
+    {
+        std::map<std::string, std::string> tags;
+        for (auto &&e: m_file->get_tags())
+            tags[e.first] = e.second;
+        m_tags = TextBasedTag::normalizeTags(tags);
     }
     m_chanmap = m_file->channel_layout();
     switch (m_file->format().asbd.mFormatID) {
