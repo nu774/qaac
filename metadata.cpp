@@ -37,6 +37,48 @@ namespace {
     }
 }
 
+namespace ID3 {
+    const char *known_keys[][2] = {
+        { "COMM", "comments"                    },
+        { "TALB", "album"                       },
+        { "TBPM", "tempo"                       },
+        { "TCMP", "iTunes:cpil"                 },
+        { "TCOM", "composer"                    },
+        { "TCON", "genre"                       },
+        { "TCOP", "copyright"                   },
+        { "TDOR", "ORIGINAL RELEASE DATE"       },
+        { "TDRC", "recorded date"               },
+        { "TEXT", "lyricist"                    },
+        { "TIT1", "GROUPING"                    },
+        { "TIT2", "title"                       },
+        { "TIT3", "DESCRIPTION"                    },
+        { "TKEY", "key signature"               },
+        { "TLAN", "LANGUAGE"                    },
+        { "TMED", "MEDIA TYPE"                  },
+        { "TOAL", "ORIGINAL ALBUM"              },
+        { "TOPE", "ORIGINAL ARTIST"             },
+        { "TOWN", "OWNER"                       },
+        { "TPE1", "artist"                      },
+        { "TPE2", "ALBUM ARTIST"                },
+        { "TPE3", "CONDUCTOR"                   },
+        { "TPE4", "REMIXER"                     },
+        { "TPOS", "DISC NUMBER"                 },
+        { "TPUB", "PUBLISHER"                   },
+        { "TRCK", "track number"                },
+        { "TRSN", "RADIO STATION"               },
+        { "TRSO", "RADIO STATION OWNER"         },
+        { "TSO2", "ALBUMARTISTSORT"             },
+        { "TSOA", "ALBUMSORT"                   },
+        { "TSOC", "COMPOSERSORT"                },
+        { "TSOP", "ARTISTSORT"                  },
+        { "TSOT", "TITLESORT"                   },
+        { "TSRC", "ISRC"                        },
+        { "TSST", "SET SUBTITLE"                },
+        { "TYER", "year"                        },
+        { "USLT", "LYRICS"                      },
+    };
+}
+
 namespace TextBasedTag {
     const char *known_keys[][2] = {
         { "album",                      "album"                    },
@@ -68,29 +110,29 @@ namespace TextBasedTag {
         { "encodingapplication",        "encoding application"     },
         { "genre",                      "genre"                    },
         { "grouping",                   "GROUPING"                 },
-        { "itunes:apid"                 "iTunes:apid"              },
-        { "itunes:akid"                 "iTunes:akid"              },
-        { "itunes:atid"                 "iTunes:atid"              },
-        { "itunes:catg"                 "iTunes:catg"              },
-        { "itunes:cmid"                 "iTunes:cmid"              },
-        { "itunes:cnid"                 "iTunes:cnid"              },
-        { "itunes:cpil"                 "iTunes:cpil"              },
-        { "itunes:geid"                 "iTunes:geid"              },
-        { "itunes:hdvd"                 "iTunes:hdvd"              },
-        { "itunes:keyw"                 "iTunes:keyw"              },
-        { "itunes:pcst"                 "iTunes:pcst"              },
-        { "itunes:pgap"                 "iTunes:pgap"              },
-        { "itunes:plid"                 "iTunes:plid"              },
-        { "itunes:purl"                 "iTunes:purl"              },
-        { "itunes:rtng"                 "iTunes:rtng"              },
-        { "itunes:sfid"                 "iTunes:sfid"              },
-        { "itunes:sosn"                 "iTunes:sosn"              },
-        { "itunes:stik"                 "iTunes:stik"              },
-        { "itunes:tvep"                 "iTunes:tvep"              },
-        { "itunes:tvnn"                 "iTunes:tvnn"              },
-        { "itunes:tvsh"                 "iTunes:tvsh"              },
-        { "itunes:tvsn"                 "iTunes:tvsn"              },
-        { "itunes:xid"                  "iTunes:xid"               },
+        { "itunes:apid",                "iTunes:apid"              },
+        { "itunes:akid",                "iTunes:akid"              },
+        { "itunes:atid",                "iTunes:atid"              },
+        { "itunes:catg",                "iTunes:catg"              },
+        { "itunes:cmid",                "iTunes:cmid"              },
+        { "itunes:cnid",                "iTunes:cnid"              },
+        { "itunes:cpil",                "iTunes:cpil"              },
+        { "itunes:geid",                "iTunes:geid"              },
+        { "itunes:hdvd",                "iTunes:hdvd"              },
+        { "itunes:keyw",                "iTunes:keyw"              },
+        { "itunes:pcst",                "iTunes:pcst"              },
+        { "itunes:pgap",                "iTunes:pgap"              },
+        { "itunes:plid",                "iTunes:plid"              },
+        { "itunes:purl",                "iTunes:purl"              },
+        { "itunes:rtng",                "iTunes:rtng"              },
+        { "itunes:sfid",                "iTunes:sfid"              },
+        { "itunes:sosn",                "iTunes:sosn"              },
+        { "itunes:stik",                "iTunes:stik"              },
+        { "itunes:tvep",                "iTunes:tvep"              },
+        { "itunes:tvnn",                "iTunes:tvnn"              },
+        { "itunes:tvsh",                "iTunes:tvsh"              },
+        { "itunes:tvsn",                "iTunes:tvsn"              },
+        { "itunes:xid",                 "iTunes:xid"               },
         { "itunescompilation",          "iTunes:cpil"              },
         { "longdescription",            "LONG DESCRIPTION"         },
         { "lyrics",                     "LYRICS"                   },
@@ -123,7 +165,14 @@ namespace TextBasedTag {
             strutil::slower(strutil::squeeze(std::string(name), " -_"));
         auto end = known_keys + util::sizeof_array(known_keys);
         auto found = lookup_by_key(known_keys, end, sname.c_str());
-        return found ? found : strutil::supper(name);
+        if (found)
+            return found;
+        std::string upname = strutil::supper(name);
+        auto id3end = ID3::known_keys + util::sizeof_array(ID3::known_keys);
+        found = lookup_by_key(ID3::known_keys, id3end, upname.c_str());
+        if (found)
+            return found;
+        return upname;
     }
     std::map<std::string, std::string>
         normalizeTags(const std::map<std::string, std::string> &src)
@@ -165,45 +214,6 @@ namespace TextBasedTag {
 }
 
 namespace ID3 {
-    const char *known_keys[][2] = {
-        { "COMM", "comments"                    },
-        { "TALB", "album"                       },
-        { "TBPM", "tempo"                       },
-        { "TCMP", "iTunes:cpil"                 },
-        { "TCOM", "composer"                    },
-        { "TCON", "genre"                       },
-        { "TCOP", "copyright"                   },
-        {" TDOR", "ORIGINAL RELEASE DATE"       },
-        { "TDRC", "recorded date"               },
-        { "TEXT", "lyricist"                    },
-        { "TIT1", "GROUPING"                    },
-        { "TIT2", "title"                       },
-        { "TIT3", "DESCRIPTION"                    },
-        { "TKEY", "key signature"               },
-        { "TLAN", "LANGUAGE"                    },
-        { "TMED", "MEDIA TYPE"                  },
-        { "TOAL", "ORIGINAL ALBUM"              },
-        { "TOPE", "ORIGINAL ARTIST"             },
-        { "TOWN", "OWNER"                       },
-        { "TPE1", "artist"                      },
-        { "TPE2", "ALBUM ARTIST"                },
-        { "TPE3", "CONDUCTOR"                   },
-        { "TPE4", "REMIXER"                     },
-        { "TPOS", "DISC NUMBER"                 },
-        { "TPUB", "PUBLISHER"                   },
-        { "TRCK", "track number"                },
-        { "TRSN", "RADIO STATION"               },
-        { "TRSO", "RADIO STATION OWNER"         },
-        { "TSO2", "ALBUMARTISTSORT"             },
-        { "TSOA", "ALBUMSORT"                   },
-        { "TSOC", "COMPOSERSORT"                },
-        { "TSOP", "ARTISTSORT"                  },
-        { "TSOT", "TITLESORT"                   },
-        { "TSRC", "ISRC"                        },
-        { "TSST", "SET SUBTITLE"                },
-        { "TYER", "year"                        },
-        { "USLT", "LYRICS"                      },
-    };
     std::map<std::string, std::string> fetchID3v2Tags(TagLib::ID3v2::Tag *tag)
     {
         std::map<std::string, std::string> tags;
