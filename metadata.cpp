@@ -980,6 +980,12 @@ namespace M4A {
                 } else {
                     item.type = ITMF_TYPE_UTF8;
                 }
+            } else if (fcc == TAG_TOTAL_DISCS) {
+                std::sscanf(it.second.c_str(), "%u", &disc_total);
+                continue;
+            } else if (fcc == TAG_TOTAL_TRACKS) {
+                std::sscanf(it.second.c_str(), "%u", &track_total);
+                continue;
             } else {
                 item.code = fcc;
                 unsigned size;
@@ -1023,12 +1029,6 @@ namespace M4A {
                         continue;
                     case Tag::kTrack:
                         std::sscanf(it.second.c_str(), "%u/%u", &track, &track_total);
-                        continue;
-                    case TAG_TOTAL_DISCS:
-                        std::sscanf(it.second.c_str(), "%u", &disc_total);
-                        continue;
-                    case TAG_TOTAL_TRACKS:
-                        std::sscanf(it.second.c_str(), "%u", &track_total);
                         continue;
                     case Tag::kGenreID3:
                     case Tag::kGenre:
