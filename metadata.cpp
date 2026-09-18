@@ -466,49 +466,6 @@ namespace M4A {
                 ? entry->fcc : 0;
     }
 
-    void putNumberPair(std::map<uint32_t, std::string> *dst,
-                       uint32_t fcc, unsigned number, unsigned total)
-    {
-        if (number) {
-            if (total)
-                (*dst)[fcc] = strutil::format("%u/%u", number, total);
-            else
-                (*dst)[fcc] = strutil::format("%u", number);
-        }
-    }
-    void convertToM4ATags(const std::map<std::string, std::string> &src,
-                          std::map<uint32_t, std::string> *shortTags,
-                          std::map<std::string, std::string> *longTags)
-    {
-        std::map<uint32_t, std::string> shortTags_;
-        std::map<std::string, std::string> longTags_;
-        uint32_t id;
-        unsigned disc = 0, track = 0, disc_total = 0, track_total = 0;
-
-        std::for_each(src.begin(), src.end(), [&](decltype(*src.begin()) tag) {
-            if ((id = getFourCCFromTagName(tag.first.c_str())) == 0)
-                longTags_[tag.first] = tag.second;
-            else {
-                const char *val = tag.second.c_str();
-                switch (id) {
-                case TAG_TOTAL_DISCS:
-                    std::sscanf(val, "%u", &disc_total); break;
-                case TAG_TOTAL_TRACKS:
-                    std::sscanf(val, "%u", &track_total); break;
-                case Tag::kDisk:
-                    std::sscanf(val, "%u/%u", &disc, &disc_total); break;
-                case Tag::kTrack:
-                    std::sscanf(val, "%u/%u", &track, &track_total); break;
-                default:
-                    shortTags_[id] = tag.second;
-                }
-            }
-        });
-        putNumberPair(&shortTags_, Tag::kTrack, track, track_total);
-        putNumberPair(&shortTags_, Tag::kDisk,  disc, disc_total);
-        shortTags->swap(shortTags_);
-        longTags->swap(longTags_);
-    }
     const char *getTagNameFromFourCC(uint32_t fcc)
     {
         fcc2name_t search = { fcc, 0 };

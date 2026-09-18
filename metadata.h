@@ -93,10 +93,6 @@ namespace M4A {
     };
     const char *getTagNameFromFourCC(uint32_t fcc);
 
-    void convertToM4ATags(const std::map<std::string, std::string> &src,
-                          std::map<uint32_t, std::string> *shortTags,
-                          std::map<std::string, std::string> *longTags);
-
     int getImageFileType(const void *data, size_t size);
 
     std::vector<ITMFItem> parseUdtaMeta(const void *udta, size_t len);
