@@ -111,9 +111,23 @@ void SoundIoOutDevice::open(const ca::AudioStreamBasicDescription &asbd,
     if ((err = soundio_outstream_open(m_outstream.get())))
         throw std::runtime_error(
             strutil::format("libsoundio outstream open: %s", soundio_strerror(err)));
-    if (m_outstream->layout_error)
-        LOG("WARNING: libsoundio channel layout: %s\n",
-            soundio_strerror(m_outstream->layout_error));
+    if (m_outstream->layout_error) {
+        // ALSA plugins (PulseAudio, dmix, PipeWire, ...) commonly do not
+        // implement snd_pcm_set_chmap(); they derive the channel map from
+        // the channel count themselves. For stereo this is standard FL/FR
+        // and harmless, so don't scare the user with a warning. For a raw
+        // hw device, however, the requested map really was not applied.
+        if (!m_device->is_raw && m_outstream->layout.channel_count <= 2) {
+            // server-managed layout; nothing to report
+        } else if (!m_device->is_raw) {
+            LOG("WARNING: libsoundio: channel layout is managed by the "
+                "sound server; the requested layout was not applied\n");
+        } else {
+            LOG("WARNING: libsoundio: raw device %s did not accept the "
+                "requested channel layout; using the driver's default\n",
+                m_device->id);
+        }
+    }
 
     m_bytesPerFrame = m_outstream->bytes_per_frame;
     int capacity = m_bytesPerFrame * static_cast<int>(asbd.mSampleRate);
