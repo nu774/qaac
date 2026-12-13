@@ -596,7 +596,8 @@ if(QAAC_UNIX_COREAUDIO)
     )
     target_include_directories(coreaudio-probe PRIVATE . loadlibrary loadlibrary/include)
     target_compile_options(coreaudio-probe PRIVATE ${QAAC_PELOADER_ARCH_FLAGS})
-    target_link_libraries(coreaudio-probe PRIVATE dl m)
+    find_package(Threads REQUIRED)
+    target_link_libraries(coreaudio-probe PRIVATE ${CMAKE_DL_LIBS} Threads::Threads m)
 endif()
 
 # ---------------------------------------------------------------------------
