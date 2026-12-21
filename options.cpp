@@ -734,7 +734,7 @@ bool Options::parse(int &argc, char **&argv)
         }
         else if (ch == 'tag ' || ch == 'tagf') {
             strutil::Tokenizer<char> tokens(optarg, ":");
-            char *key = tokens.next();
+            const char *key = tokens.next();
             char *value = tokens.rest();
             std::vector<uint32_t> keycps;
             if (!key) key = "";
