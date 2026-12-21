@@ -104,8 +104,9 @@ private:
     void parseRem(const std::string *args) { parseMeta(args + 1); }
     void die(const std::string &msg)
     {
-        throw std::runtime_error(strutil::format("cuesheet: %s at line %d",
-                                                 msg.c_str(), m_lineno));
+        throw std::runtime_error(strutil::format("cuesheet: %s at line %u",
+                                                 msg.c_str(),
+                                                 static_cast<uint32_t>(m_lineno)));
     }
     CueSegment *lastSegment()
     {
