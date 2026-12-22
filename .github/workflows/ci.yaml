@@ -44,6 +44,16 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: ${{ matrix.arch.short }}
+      # The runner's standalone LLVM (C:\Program Files\LLVM) comes first in PATH
+      # but can be older than what the MSVC STL requires (error STL1000).
+      # The Clang bundled with Visual Studio is updated together with the STL.
+      - name: Prefer the Clang bundled with Visual Studio
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:VCINSTALLDIR 'Tools\Llvm\x64\bin'
+          & "$dir\clang-cl.exe" --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $dir >> $env:GITHUB_PATH
       - name: Configure
         run: cmake -B build -G Ninja .
       - name: Build
@@ -84,7 +94,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: install libs
-        run: brew install flac libsndfile opus wavpack libsoxr ffmpeg
+        run: brew install flac libsndfile opus wavpack libsoxr
+      # ffmpeg is only needed for the ffprobe step below. arm64-only: Homebrew
+      # has no x86_64 macOS bottle for it, so it would be built from source.
+      - name: install ffmpeg
+        if: matrix.arch == 'arm64'
+        run: brew install ffmpeg
       - name: Configure
         run: cmake -B build -G Ninja .
       - name: Build
@@ -98,6 +113,7 @@ jobs:
           ./build/refalac --raw -o /tmp/smoke_alac.m4a /tmp/smoke.raw
           ./build/qaac --raw -o /tmp/smoke_aac.m4a /tmp/smoke.raw
       - name: Show encoding application tag
+        if: matrix.arch == 'arm64'
         run: |
           ffprobe -hide_banner /tmp/smoke_alac.m4a
           ffprobe -hide_banner /tmp/smoke_aac.m4a
