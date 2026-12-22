@@ -93,13 +93,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      # arm64-only: the codec libs are optional and dlopen()ed at runtime, and
+      # ffmpeg is only needed for the ffprobe step below. Homebrew lacks x86_64
+      # macOS bottles for some of these, so they would be built from source.
       - name: install libs
-        run: brew install flac libsndfile opus wavpack libsoxr
-      # ffmpeg is only needed for the ffprobe step below. arm64-only: Homebrew
-      # has no x86_64 macOS bottle for it, so it would be built from source.
-      - name: install ffmpeg
         if: matrix.arch == 'arm64'
-        run: brew install ffmpeg
+        run: brew install flac libsndfile opus wavpack libsoxr ffmpeg
       - name: Configure
         run: cmake -B build -G Ninja .
       - name: Build
