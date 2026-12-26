@@ -1,4 +1,4 @@
 const char *get_qaac_version()
 {
-    return "3.07";
+    return "3.08";
 }
