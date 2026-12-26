@@ -5,6 +5,7 @@
 #include <map>
 #include <stdint.h>
 #include "misc.h"
+#include "GainCurveReader.h"
 
 struct DRCParams {
     double   m_threshold, m_ratio, m_knee_width, m_attack, m_release;
@@ -41,7 +42,7 @@ struct Options {
         ofilename(0), outdir(0), raw_format("S16LE"),
         fname_format("${tracknumber}${title& }${title}"),
         chapter_file(0), logfilename(0), remix_preset(0), remix_file(0),
-        tmpdir(0), start(0), end(0), delay(0),
+        tmpdir(0), start(0), end(0), delay(0), drc_metadata_file(0),
 
         is_raw(false), is_adts(false), is_caf(false),
         save_stat(false), nice(false), native_chanmapper(false),
@@ -110,7 +111,7 @@ struct Options {
     const char
             *ofilename, *outdir, *raw_format, *fname_format, *chapter_file,
             *logfilename, *remix_preset, *remix_file, *tmpdir,
-            *start, *end, *delay;
+            *start, *end, *delay, *drc_metadata_file;
     bool is_raw, is_adts, is_caf, save_stat, nice, native_chanmapper,
          ignore_length, no_optimize, native_resampler, builtin_resampler,
          check_only,
@@ -123,6 +124,7 @@ struct Options {
     uint32_t output_format;
     std::vector<DRCParams> drc_params;
     DRCParams drc_metadata_params;
+    std::shared_ptr<GainCurve> drc_metadata_curve;
     std::map<uint32_t, std::string> ftagopts;
     std::map<std::string, std::string> tagopts;
     std::vector<misc::chapter_t> chapters;

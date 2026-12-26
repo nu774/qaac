@@ -44,6 +44,7 @@
 #include "logging.h"
 #include "ilo/logging_backend.h"
 #include "Compressor.h"
+#include "GainCurveReader.h"
 #include "metadata.h"
 #ifdef _WIN32
 #include "wicimage.h"
@@ -380,6 +381,17 @@ static double do_normalize(std::vector<std::shared_ptr<ISource> > &chain,
 	return normalizer->getPeak();
 }
 
+/* where the (trimmed) source begins, in seconds of the original input */
+static double get_start_time(const Options &opts, double rate)
+{
+    int64_t start = 0;
+    if (opts.start && util::parse_timespec(opts.start, rate, &start))
+        return start / rate;
+    if (opts.delay && util::parse_timespec(opts.delay, rate, &start))
+        return -start / rate;
+    return 0.0;
+}
+
 void build_filter_chain_sub(std::shared_ptr<ISeekableSource> src,
                             std::vector<std::shared_ptr<ISource> > &chain,
                             const Options &opts, bool normalize_pass=false)
@@ -538,6 +550,13 @@ void build_filter_chain_sub(std::shared_ptr<ISeekableSource> src,
                                          std::shared_ptr<FILE>());
         compressor->setGainQueue(std::make_shared<GainQueue>());
         chain.push_back(compressor);
+    }
+    if (opts.drc_metadata_curve) {
+        double origin = get_start_time(opts, sasbd.mSampleRate);
+        chain.push_back(
+            std::make_shared<GainCurveReader>(chain.back(),
+                                              opts.drc_metadata_curve,
+                                              origin));
     }
     if (opts.bits_per_sample) {
         bool is_float = (opts.bits_per_sample == 32 && !opts.isALAC());
@@ -1067,17 +1086,20 @@ void encode_file(std::vector<std::shared_ptr<ISource> > &chain,
     } else
         encoder = std::make_shared<CoreAudioEncoder>(converter);
 
-    if (opts.drc_metadata) {
-        for (auto &&filter: chain) {
-            auto compressor = dynamic_cast<Compressor*>(filter.get());
-            if (compressor && compressor->gainQueue())
-                encoder->setDRCMetadataInserter(
-                    std::make_shared<DRCMetadataInserter>(
-                        compressor->gainQueue(), opts.drc_metadata_makeup,
-                        oasbd.mFramesPerPacket, opts.num_priming,
-                        oasbd.mChannelsPerFrame));
-        }
+    std::shared_ptr<GainQueue> gains;
+    for (auto &&filter: chain) {
+        if (auto compressor = dynamic_cast<Compressor*>(filter.get())) {
+            if (compressor->gainQueue())
+                gains = compressor->gainQueue();
+        } else if (auto reader = dynamic_cast<GainCurveReader*>(filter.get()))
+            gains = reader->gainQueue();
     }
+    if (gains)
+        encoder->setDRCMetadataInserter(
+            std::make_shared<DRCMetadataInserter>(
+                gains, opts.drc_metadata_makeup,
+                oasbd.mFramesPerPacket, opts.num_priming,
+                oasbd.mChannelsPerFrame));
     encoder->setSource(chain.back());
     std::shared_ptr<ISink> sink =
         open_sink(ofilename, opts, oasbd, channel_layout, cookie);
@@ -1489,6 +1511,22 @@ void load_track(const char *ifilename, const Options &opts,
 }
 
 static
+void load_drc_metadata_file(Options *opts)
+{
+    if (!opts->drc_metadata_file)
+        return;
+    opts->drc_metadata_curve = loadGainCurve(opts->drc_metadata_file);
+
+    const float limit = 31.75f;
+    for (auto &&point: *opts->drc_metadata_curve) {
+        if (std::abs(point.second) > limit) {
+            LOG("WARNING: DRC gain exceeding +-%gdB is clipped\n", limit);
+            break;
+        }
+    }
+}
+
+static
 void load_metadata_files(Options *opts)
 {
     if (opts->chapter_file) {
@@ -1759,6 +1797,7 @@ static int app_main(int argc, char **argv)
         }
 #endif
         load_metadata_files(&opts);
+        load_drc_metadata_file(&opts);
         if (opts.tmpdir) {
 #ifdef _WIN32
             // env var write is a genuine CRT/Win32 boundary
@@ -1802,6 +1841,9 @@ static int app_main(int argc, char **argv)
         std::vector<workItem> workItems;
         for (int i = 0; i < argc; ++i)
             load_track(argv[i], opts, workItems);
+        if (opts.drc_metadata_file && workItems.size() > 1)
+            throw std::runtime_error("--drc-metadata-file is only available "
+                                     "for single input");
 
         std::vector<EncodeJob> jobs;
         if (!opts.concat) {

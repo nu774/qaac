@@ -28,8 +28,10 @@ def gain(packet):
     return (-1 if v & 0x80 else 1) * (v & 0x7f) / 4
 
 if __name__ == '__main__':
-    print('frame,time,gain_db')
-    # time: center of the MDCT window, encoder delay (2112) removed
+    print('time,gain_db')
+    # time: beginning of the frame length around the center of the MDCT window,
+    # encoder delay (2112) removed. This is what --drc-metadata-file expects.
     for n, (rate, pkt) in enumerate(packets(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else 'ffmpeg')):
         g = gain(pkt)
-        print('%d,%.4f,%s' % (n, (n * 1024 + 1024 - 2112) / rate, '' if g is None else '%.2f' % g))
+        if g is not None:
+            print('%.7f,%.2f' % ((n * 1024 + 512 - 2112) / rate, g))

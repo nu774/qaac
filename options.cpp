@@ -20,6 +20,7 @@ static struct option long_options[] = {
     { "quality", required_argument, 0, 'q' },
     { "adts", no_argument, 0, 'ADTS' },
     { "drc-metadata", required_argument, 0, 'drcm' },
+    { "drc-metadata-file", required_argument, 0, 'drcf' },
     { "no-smart-padding", no_argument, 0, 'nspd' },
     { "native-resampler", optional_argument, 0, 'nsrc' },
 #endif
@@ -157,6 +158,13 @@ void usage()
 "                       updated once per AAC frame, using the strongest\n"
 "                       reduction in the frame. Very short attack/release\n"
 "                       cannot be reproduced.\n"
+"--drc-metadata-file <file>\n"
+"                       Same as above, but gain is read from CSV file having\n"
+"                       2 columns: time (in seconds) and gain (in dB).\n"
+"                       Each gain is effective until the next one, and lines\n"
+"                       can be at any interval. Time 0 is the beginning of\n"
+"                       the input, regardless of --start or --delay.\n"
+"                       Only available for single input.\n"
 "--no-smart-padding     Don't apply smart padding for gapless playback.\n"
 "                       By default, beginning and ending of input is\n"
 "                       extrapolated to achieve smooth transition between\n"
@@ -708,6 +716,8 @@ bool Options::parse(int &argc, char **&argv)
                                                   attack, release, 0);
             this->drc_metadata_makeup = makeup;
         }
+        else if (ch == 'drcf')
+            this->drc_metadata_file = optarg;
         else if (ch == 'limt')
             this->limiter = true;
         else if (ch == 'from')
@@ -872,6 +882,15 @@ bool Options::parse(int &argc, char **&argv)
     }
     if (!isAAC() && this->drc_metadata) {
         complain("--drc-metadata is only available for AAC.\n");
+        return false;
+    }
+    if (!isAAC() && this->drc_metadata_file) {
+        complain("--drc-metadata-file is only available for AAC.\n");
+        return false;
+    }
+    if (this->drc_metadata && this->drc_metadata_file) {
+        complain("Can't use --drc-metadata and --drc-metadata-file "
+                 "at the same time.\n");
         return false;
     }
     if (!isAAC() && this->quality != -1) {

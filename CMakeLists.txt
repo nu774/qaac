@@ -477,6 +477,7 @@ add_library(common STATIC
     input/WavpackSource.cpp
     filters/ChannelMapper.cpp
     filters/Compressor.cpp
+    filters/GainCurveReader.cpp
     filters/HalfbandDecimator.cpp
     filters/HalfbandInterpolator.cpp
     filters/KaiserLpf.cpp
