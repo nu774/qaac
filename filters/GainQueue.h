@@ -24,11 +24,11 @@ public:
         m_gains.insert(m_gains.end(), gains, gains + count);
     }
     /*
-     * Returns average over [begin, end), and discards gains before begin.
+     * Returns minimum over [begin, end), and discards gains before begin.
      * begin must not decrease between calls.
      * The first/last gain is held outside of the signal.
      */
-    double average(int64_t begin, int64_t end)
+    double minimum(int64_t begin, int64_t end)
     {
         std::lock_guard<std::mutex> lock(m_mutex);
         while (m_gains.size() > 1 && m_position < begin) {
@@ -41,11 +41,8 @@ public:
         end = std::min(end, last);
         if (end <= m_position)
             return m_gains.front();
-        size_t count = static_cast<size_t>(end - m_position);
-        double sum = 0.0;
-        for (size_t i = 0; i < count; ++i)
-            sum += m_gains[i];
-        return sum / count;
+        return *std::min_element(m_gains.begin(),
+                                 m_gains.begin() + (end - m_position));
     }
 };
 

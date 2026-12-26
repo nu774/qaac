@@ -47,6 +47,7 @@ DRCMetadataInserter::DRCMetadataInserter(
      * MDCT window of the packet n is centered at (n + 1) * 1024 in the
      * decoder output, which is delayed by num_priming.
      * Take gains of one frame length around the center.
+     * We use the minimum of them, since averaging lets short peaks through.
      */
     int64_t center = static_cast<int64_t>(CORE_FRAME_LENGTH) - num_priming;
     m_position = center * (frame_length / CORE_FRAME_LENGTH)
@@ -58,7 +59,7 @@ DRCMetadataInserter::process(const void *data, size_t length)
 {
     const uint8_t *bytes = static_cast<const uint8_t *>(data);
     double gain = m_makeup +
-        m_gains->average(m_position, m_position + m_frame_length);
+        m_gains->minimum(m_position, m_position + m_frame_length);
     m_position += m_frame_length;
 
     /* sign + magnitude, in 0.25dB unit */
