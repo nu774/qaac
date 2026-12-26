@@ -1189,9 +1189,19 @@ PlaybackOutcome play_file(const std::vector<std::shared_ptr<ISource> > &chain,
                                          (int64_t)0);
                 int64_t samples = static_cast<int64_t>(ss->getSampleFormat().mSampleRate);
                 bool stopReading = false;
+                // Seek can fail when the input is a pipe.
+                // In that case, resume from the current position.
+                auto seek = [&](int64_t target) {
+                    try {
+                        ss->seekTo(target);
+                    } catch (const std::exception &) {
+                        LOG("\nWARNING: can't seek on this input\n");
+                        ss->seekTo(pos);
+                    }
+                };
                 switch (translatePlaybackKey(event.key)) {
                 case PlaybackCommand::SeekHome:
-                    ss->seekTo(0);
+                    seek(0);
                     break;
                 case PlaybackCommand::NextTrack:
                     stopReading = true;
@@ -1200,15 +1210,20 @@ PlaybackOutcome play_file(const std::vector<std::shared_ptr<ISource> > &chain,
                     if (hasPrevTrack && pos < samples)
                         outcome = PlaybackOutcome::PrevFileTail;
                     else
-                        ss->seekTo((std::max)(pos - samples, (int64_t)0));
+                        seek((std::max)(pos - samples, (int64_t)0));
                     break;
                 case PlaybackCommand::SeekForward:
-                    ss->seekTo((std::min)(pos + samples, (int64_t)ss->length()));
+                    // length is unknown when the input is a pipe
+                    if (static_cast<int64_t>(ss->length()) < 0)
+                        seek(pos + samples);
+                    else
+                        seek((std::min)(pos + samples,
+                                        (int64_t)ss->length()));
                     break;
                 case PlaybackCommand::PrevOrRestart:
                     if (pos >= ss->length() / 10 ||
                         pos >= ss->getSampleFormat().mSampleRate * 5)
-                        ss->seekTo(0);
+                        seek(0);
                     else
                         outcome = PlaybackOutcome::PrevFile;
                     break;
@@ -1556,24 +1571,25 @@ struct TtyRawModeGuard {};
 #else
 struct TtyRawModeGuard {
     struct termios m_orig;
+    int m_fd;
     bool m_active = false;
-    TtyRawModeGuard()
+    TtyRawModeGuard(): m_fd(platform::console_input_fd())
     {
-        if (tcgetattr(STDIN_FILENO, &m_orig) != 0)
-            return; // stdin isn't a real tty (e.g. redirected): leave it alone
+        if (m_fd < 0 || tcgetattr(m_fd, &m_orig) != 0)
+            return; // no terminal available
         struct termios raw = m_orig;
         // cbreak, not full raw: leave ISIG on so Ctrl-C still delivers
         // SIGINT through the normal path (see install_signal_handlers()).
         raw.c_lflag &= ~(ICANON | ECHO);
         raw.c_cc[VMIN] = 1;
         raw.c_cc[VTIME] = 0;
-        if (tcsetattr(STDIN_FILENO, TCSANOW, &raw) == 0)
+        if (tcsetattr(m_fd, TCSANOW, &raw) == 0)
             m_active = true;
     }
     ~TtyRawModeGuard()
     {
         if (m_active)
-            tcsetattr(STDIN_FILENO, TCSANOW, &m_orig);
+            tcsetattr(m_fd, TCSANOW, &m_orig);
     }
 };
 #endif

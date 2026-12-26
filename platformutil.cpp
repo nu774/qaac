@@ -197,5 +197,35 @@ namespace platform {
         if (fstat(fdb, &stb) != 0) return false;
         return sta.st_dev == stb.st_dev && sta.st_ino == stb.st_ino;
     }
+
+    static int open_console_input()
+    {
+        /*
+         * Reading from (or configuring) the terminal in background results
+         * in SIGTTIN/SIGTTOU, which stops the process.
+         */
+        if (isatty(STDIN_FILENO)) {
+            pid_t pgrp = tcgetpgrp(STDIN_FILENO);
+            return pgrp == -1 || pgrp == getpgrp() ? STDIN_FILENO : -1;
+        }
+        const char *name = "/dev/tty";
+#ifdef __APPLE__
+        /* poll() doesn't support /dev/tty on macOS. Prefer the real name */
+        if (isatty(STDERR_FILENO) && ttyname(STDERR_FILENO))
+            name = ttyname(STDERR_FILENO);
+#endif
+        int fd = open(name, O_RDONLY | O_NOCTTY | O_CLOEXEC);
+        if (fd != -1 && tcgetpgrp(fd) != getpgrp()) {
+            close(fd);
+            fd = -1;
+        }
+        return fd;
+    }
+
+    int console_input_fd()
+    {
+        static const int fd = open_console_input();
+        return fd;
+    }
 #endif
 }

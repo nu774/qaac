@@ -49,6 +49,7 @@ PlaybackNotifier::WaitResult PlaybackNotifier::wait(int timeoutMs)
 #include <fcntl.h>
 #include <poll.h>
 #include <unistd.h>
+#include "platformutil.h"
 
 namespace {
 void setNonBlocking(int fd)
@@ -67,6 +68,7 @@ PlaybackNotifier::PlaybackNotifier()
     m_writeFd = fds[1];
     setNonBlocking(m_readFd);
     setNonBlocking(m_writeFd);
+    m_ttyFd = platform::console_input_fd();
 }
 
 PlaybackNotifier::~PlaybackNotifier()
@@ -90,7 +92,7 @@ PlaybackNotifier::WaitResult PlaybackNotifier::wait(int timeoutMs)
 {
     struct pollfd pfds[2] = {
         { m_readFd, POLLIN, 0 },
-        { STDIN_FILENO, POLLIN, 0 },
+        { m_ttyFd, POLLIN, 0 }, // ignored by poll() when negative
     };
     WaitResult result;
     int rc;
@@ -110,7 +112,9 @@ PlaybackNotifier::WaitResult PlaybackNotifier::wait(int timeoutMs)
         unsigned char buf[64];
         while (read(m_readFd, buf, sizeof buf) > 0) {}
     }
-    if (pfds[1].revents & POLLIN)
+    if (pfds[1].revents & (POLLERR | POLLHUP | POLLNVAL))
+        m_ttyFd = -1; // terminal is gone: avoid busy loop
+    else if (pfds[1].revents & POLLIN)
         result.stdinReady = true;
     return result;
 }

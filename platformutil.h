@@ -257,6 +257,11 @@ namespace platform {
         struct stat st;
         return fstat(fd, &st) == 0 && S_ISREG(st.st_mode);
     }
+    /*
+     * File descriptor of the terminal to read keys from, or -1.
+     * stdin might be used for audio input, so it is not necessarily stdin.
+     */
+    int console_input_fd();
 #endif
 
     inline void write_utf8(FILE *fp, const std::string &utf8text)

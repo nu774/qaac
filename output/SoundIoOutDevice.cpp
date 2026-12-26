@@ -18,6 +18,7 @@
 #include "strutil.h"
 #include "logging.h"
 #include "cautil.h"
+#include "platformutil.h"
 
 namespace {
 
@@ -368,7 +369,7 @@ void SoundIoOutDevice::handleConsoleInput()
 void SoundIoOutDevice::handleConsoleInput()
 {
     unsigned char buf[64];
-    ssize_t n = ::read(STDIN_FILENO, buf, sizeof buf);
+    ssize_t n = ::read(platform::console_input_fd(), buf, sizeof buf);
     if (n <= 0)
         return;
     for (ssize_t i = 0; i < n; ++i) {

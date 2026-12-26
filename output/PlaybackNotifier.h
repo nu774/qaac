@@ -36,6 +36,7 @@ private:
 #else
     int m_readFd = -1;
     int m_writeFd = -1;
+    int m_ttyFd = -1;
 #endif
 };
 
