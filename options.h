@@ -52,8 +52,9 @@ struct Options {
         concat(false), no_matrix_normalize(false), no_dither(false),
         filename_from_tag(false), sort_args(false),
         no_smart_padding(false), limiter(false), copy_artwork(false),
+        drc_metadata(false),
 
-        bitrate(-1.0), gain(0.0),
+        bitrate(-1.0), gain(0.0), drc_metadata_makeup(0.0),
 
         output_format(0)
     {}
@@ -115,11 +116,13 @@ struct Options {
          check_only,
          normalize, print_available_formats, alac_fast, threading,
          concat, no_matrix_normalize, no_dither, filename_from_tag,
-         sort_args, no_smart_padding, limiter, copy_artwork;
-    double bitrate, gain;
+         sort_args, no_smart_padding, limiter, copy_artwork,
+         drc_metadata;
+    double bitrate, gain, drc_metadata_makeup;
 
     uint32_t output_format;
     std::vector<DRCParams> drc_params;
+    DRCParams drc_metadata_params;
     std::map<uint32_t, std::string> ftagopts;
     std::map<std::string, std::string> tagopts;
     std::vector<misc::chapter_t> chapters;

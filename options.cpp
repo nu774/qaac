@@ -19,6 +19,7 @@ static struct option long_options[] = {
     { "he", no_argument, 0, 'aach' },
     { "quality", required_argument, 0, 'q' },
     { "adts", no_argument, 0, 'ADTS' },
+    { "drc-metadata", required_argument, 0, 'drcm' },
     { "no-smart-padding", no_argument, 0, 'nspd' },
     { "native-resampler", optional_argument, 0, 'nsrc' },
 #endif
@@ -144,6 +145,16 @@ void usage()
 "--he                   HE AAC mode (TVBR is not available)\n"
 "-q, --quality <n>      AAC encoding Quality [0-2]\n"
 "--adts                 ADTS output (AAC only)\n"
+"--drc-metadata <thresh:ratio:knee:attack:release[:makeup]>\n"
+"                       Write dynamic range compression gain as MPEG-4 DRC\n"
+"                       metadata, instead of applying it to the audio.\n"
+"                       It takes effect only when DRC is supported and enabled\n"
+"                       on the player. Otherwise the original is played.\n"
+"                       First 5 parameters are the same as --drc.\n"
+"                         makeup:  makeup gain (in dB, default 0).\n"
+"                                  Also stored in the metadata.\n"
+"                       Gain is computed after all other DSP filters, and is\n"
+"                       updated once per AAC frame.\n"
 "--no-smart-padding     Don't apply smart padding for gapless playback.\n"
 "                       By default, beginning and ending of input is\n"
 "                       extrapolated to achieve smooth transition between\n"
@@ -383,6 +394,32 @@ static void complain(const char *s)
 #ifdef _WIN32
     OutputDebugStringA(s);
 #endif
+}
+
+static bool check_drc_params(double threshold, double ratio, double knee,
+                             double attack, double release)
+{
+    if (threshold >= 0.0) {
+        complain("DRC threshold cannot be positive.\n");
+        return false;
+    }
+    if (ratio <= 1.0) {
+        complain("DRC ratio has to be greater than 1.0\n");
+        return false;
+    }
+    if (knee < 0.0) {
+        complain("DRC knee width cannot be negative.\n");
+        return false;
+    }
+    if (attack < 0.0) {
+        complain("DRC attack time cannot be negative.\n");
+        return false;
+    }
+    if (release < 0.0) {
+        complain("DRC release time cannot be negative.\n");
+        return false;
+    }
+    return true;
 }
 
 #ifdef QAAC
@@ -637,26 +674,8 @@ bool Options::parse(int &argc, char **&argv)
                 complain("--drc requires 5 parameters.\n");
                 return false;
             }
-            if (threshold >= 0.0) {
-                complain("DRC threshold cannot be positive.\n");
+            if (!check_drc_params(threshold, ratio, knee, attack, release))
                 return false;
-            }
-            if (ratio <= 1.0) {
-                complain("DRC ratio has to be greater than 1.0\n");
-                return false;
-            }
-            if (knee < 0.0) {
-                complain("DRC knee width cannot be negative.\n");
-                return false;
-            }
-            if (attack < 0.0) {
-                complain("DRC attack time cannot be negative.\n");
-                return false;
-            }
-            if (release < 0.0) {
-                complain("DRC release time cannot be negative.\n");
-                return false;
-            }
             const char *p = optarg;
             for (int i = 0; i < 5; ++i) {
                 p = strchr(p, ':');
@@ -664,6 +683,28 @@ bool Options::parse(int &argc, char **&argv)
             }
             this->drc_params.push_back(DRCParams(threshold, ratio, knee,
                                                  attack, release, p));
+        }
+        else if (ch == 'drcm') {
+            double threshold, ratio, knee, attack, release, makeup = 0.0;
+            int n5 = -1, n6 = -1;
+            std::sscanf(optarg, "%lf:%lf:%lf:%lf:%lf%n:%lf%n",
+                        &threshold, &ratio, &knee, &attack, &release, &n5,
+                        &makeup, &n6);
+            int len = static_cast<int>(std::strlen(optarg));
+            if (n5 != len && n6 != len) {
+                complain("--drc-metadata requires 5 or 6 parameters.\n");
+                return false;
+            }
+            if (!check_drc_params(threshold, ratio, knee, attack, release))
+                return false;
+            if (!(makeup >= -31.75 && makeup <= 31.75)) {
+                complain("DRC makeup gain has to be within +-31.75dB.\n");
+                return false;
+            }
+            this->drc_metadata = true;
+            this->drc_metadata_params = DRCParams(threshold, ratio, knee,
+                                                  attack, release, 0);
+            this->drc_metadata_makeup = makeup;
         }
         else if (ch == 'limt')
             this->limiter = true;
@@ -825,6 +866,10 @@ bool Options::parse(int &argc, char **&argv)
     }
     if (!isAAC() && this->is_adts) {
         complain("--adts is only available for AAC.\n");
+        return false;
+    }
+    if (!isAAC() && this->drc_metadata) {
+        complain("--drc-metadata is only available for AAC.\n");
         return false;
     }
     if (!isAAC() && this->quality != -1) {

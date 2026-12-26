@@ -564,6 +564,7 @@ add_executable(qaac
     cautil.cpp
     CoreAudioEncoder.cpp
     CoreAudioPaddedEncoder.cpp
+    DRCMetadataInserter.cpp
     lpc.c
     main.cpp
     options.cpp

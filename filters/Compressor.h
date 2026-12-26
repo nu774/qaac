@@ -3,6 +3,7 @@
 
 #include <deque>
 #include "FilterBase.h"
+#include "GainQueue.h"
 #include "util.h"
 #include "WaveSink.h"
 
@@ -27,11 +28,25 @@ class Compressor: public FilterBase {
     std::shared_ptr<FILE> m_statfile;
     std::shared_ptr<WaveSink> m_statsink;
     std::vector<float> m_statbuf;
+    std::shared_ptr<GainQueue> m_gain_queue;
+    std::vector<float> m_gainbuf;
 public:
     Compressor(const std::shared_ptr<ISource> &src,
                double threshold, double ratio, double knee_width,
                double attack, double release,
                std::shared_ptr<FILE> statfp);
+    /*
+     * When set, samples are passed through as is, and gains (in dB) are
+     * pushed to the queue instead of being applied.
+     */
+    void setGainQueue(const std::shared_ptr<GainQueue> &queue)
+    {
+        m_gain_queue = queue;
+    }
+    const std::shared_ptr<GainQueue> &gainQueue() const
+    {
+        return m_gain_queue;
+    }
     const ca::AudioStreamBasicDescription &getSampleFormat() const
     {
         return m_asbd;

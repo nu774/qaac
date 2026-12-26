@@ -73,6 +73,8 @@ size_t Compressor::readSamples(void *buffer, size_t nsamples)
 
     if (m_statbuf.size() < nsamples)
         m_statbuf.resize(nsamples);
+    if (m_gain_queue.get() && m_gainbuf.size() < nsamples)
+        m_gainbuf.resize(nsamples);
 
     for (size_t i = 0; i < nsamples; ++i) {
         float xL = getPeakValue(data, i, nchannels, lookahead);
@@ -80,11 +82,17 @@ size_t Compressor::readSamples(void *buffer, size_t nsamples)
         double yG = computeGain(xG);
         double cG = smoothAverage(yG, alphaA, alphaR);
         float cL = static_cast<float>(util::dB_to_scale(cG));
-        for (unsigned n = 0; n < nchannels; ++n)
-            data[i * nchannels + n] *= cL;
+        if (m_gain_queue.get())
+            m_gainbuf[i] = static_cast<float>(cG);
+        else {
+            for (unsigned n = 0; n < nchannels; ++n)
+                data[i * nchannels + n] *= cL;
+        }
         m_statbuf[i] = cL;
     }
     memcpy(buffer, data, nsamples * bpf);
+    if (m_gain_queue.get())
+        m_gain_queue->push(m_gainbuf.data(), nsamples);
     if (m_statsink.get()) {
         m_statsink->writeSamples(m_statbuf.data(), nsamples * sizeof(float),
                                  nsamples);

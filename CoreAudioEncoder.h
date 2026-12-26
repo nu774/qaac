@@ -3,6 +3,7 @@
 
 #include "AudioConverterXX.h"
 #include "iencoder.h"
+#include "DRCMetadataInserter.h"
 
 class CoreAudioEncoder: public IEncoder, public IEncoderStat {
     AudioConverterXX m_converter;
@@ -10,6 +11,7 @@ class CoreAudioEncoder: public IEncoder, public IEncoderStat {
     bool m_variable_packet_len;
     std::shared_ptr<ISource> m_src;
     std::shared_ptr<ISink> m_sink;
+    std::shared_ptr<DRCMetadataInserter> m_drc_inserter;
     std::shared_ptr<AudioBufferList> m_output_abl;
     std::vector<uint8_t> m_input_buffer, m_output_buffer;
     std::vector<AudioStreamPacketDescription> m_packet_desc;
@@ -21,6 +23,11 @@ public:
     virtual ~CoreAudioEncoder() {};
     void setSource(const std::shared_ptr<ISource> &source) { m_src = source; }
     void setSink(const std::shared_ptr<ISink> &sink) { m_sink = sink; }
+    void setDRCMetadataInserter(
+            const std::shared_ptr<DRCMetadataInserter> &inserter)
+    {
+        m_drc_inserter = inserter;
+    }
     uint32_t encodeChunk(UInt32 npackets);
     virtual ca::AudioFilePacketTableInfo getGaplessInfo();
     AudioConverterXX &getConverter() { return m_converter; }
@@ -45,6 +52,12 @@ protected:
     }
     virtual void writeSamples(const void *data, size_t length, size_t nsamples)
     {
+        if (m_drc_inserter.get()) {
+            const std::vector<uint8_t> &packet =
+                m_drc_inserter->process(data, length);
+            data = packet.data();
+            length = packet.size();
+        }
         m_sink->writeSamples(data, length, nsamples);
         m_stat.updateWritten(nsamples, length);
     }

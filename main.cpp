@@ -520,6 +520,25 @@ void build_filter_chain_sub(std::shared_ptr<ISeekableSource> src,
         std::shared_ptr<ISource> limiter(new Limiter(chain.back()));
         chain.push_back(limiter);
     }
+    if (opts.drc_metadata) {
+        /* has to see the very same samples as the encoder */
+        const DRCParams &p = opts.drc_metadata_params;
+        if (opts.verbose > 1 || opts.logfilename)
+            LOG("DRC metadata: Threshold %gdB Ratio %g Knee width %gdB\n"
+                "     Attack %gms Release %gms Makeup %gdB\n",
+                p.m_threshold, p.m_ratio, p.m_knee_width,
+                p.m_attack, p.m_release, opts.drc_metadata_makeup);
+        auto compressor =
+            std::make_shared<Compressor>(chain.back(),
+                                         p.m_threshold,
+                                         p.m_ratio,
+                                         p.m_knee_width,
+                                         p.m_attack,
+                                         p.m_release,
+                                         std::shared_ptr<FILE>());
+        compressor->setGainQueue(std::make_shared<GainQueue>());
+        chain.push_back(compressor);
+    }
     if (opts.bits_per_sample) {
         bool is_float = (opts.bits_per_sample == 32 && !opts.isALAC());
         unsigned sbits = chain.back()->getSampleFormat().mBitsPerChannel;
@@ -1048,6 +1067,17 @@ void encode_file(std::vector<std::shared_ptr<ISource> > &chain,
     } else
         encoder = std::make_shared<CoreAudioEncoder>(converter);
 
+    if (opts.drc_metadata) {
+        for (auto &&filter: chain) {
+            auto compressor = dynamic_cast<Compressor*>(filter.get());
+            if (compressor && compressor->gainQueue())
+                encoder->setDRCMetadataInserter(
+                    std::make_shared<DRCMetadataInserter>(
+                        compressor->gainQueue(), opts.drc_metadata_makeup,
+                        oasbd.mFramesPerPacket, opts.num_priming,
+                        oasbd.mChannelsPerFrame));
+        }
+    }
     encoder->setSource(chain.back());
     std::shared_ptr<ISink> sink =
         open_sink(ofilename, opts, oasbd, channel_layout, cookie);
